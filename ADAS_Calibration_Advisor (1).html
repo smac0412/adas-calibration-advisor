@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ADAS Calibration Advisor</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --card: #1e293b;
+    --accent: #3b82f6;
+    --accent-hover: #2563eb;
+    --success: #10b981;
+    --warning: #f59e0b;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --border: #334155;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    margin: 0;
+    padding: 20px;
+    line-height: 1.5;
+  }
+  .container {
+    max-width: 900px;
+    margin: 0 auto;
+  }
+  h1 {
+    text-align: center;
+    margin-bottom: 8px;
+    font-size: 1.8rem;
+  }
+  .subtitle {
+    text-align: center;
+    color: var(--muted);
+    margin-bottom: 28px;
+    font-size: 0.95rem;
+  }
+  .card {
+    background: var(--card);
+    border-radius: 12px;
+    padding: 24px;
+    margin-bottom: 20px;
+    border: 1px solid var(--border);
+  }
+  label {
+    display: block;
+    margin-bottom: 6px;
+    font-weight: 600;
+    font-size: 0.9rem;
+  }
+  input[type="text"] {
+    width: 100%;
+    padding: 12px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: #0f172a;
+    color: var(--text);
+    font-size: 1rem;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+  input[type="text"]:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+  button {
+    background: var(--accent);
+    color: white;
+    border: none;
+    padding: 12px 24px;
+    border-radius: 8px;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    margin-top: 12px;
+    width: 100%;
+  }
+  button:hover { background: var(--accent-hover); }
+  button:disabled {
+    background: #475569;
+    cursor: not-allowed;
+  }
+  .areas {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 10px;
+    margin-top: 10px;
+  }
+  .area-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: #0f172a;
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    cursor: pointer;
+    transition: border-color 0.15s;
+  }
+  .area-item:hover { border-color: var(--accent); }
+  .area-item input { accent-color: var(--accent); width: 16px; height: 16px; }
+  .vehicle-info {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+    margin-top: 12px;
+  }
+  .info-item {
+    background: #0f172a;
+    padding: 10px 12px;
+    border-radius: 8px;
+  }
+  .info-item span {
+    display: block;
+    color: var(--muted);
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .info-item strong { font-size: 1rem; }
+  .results { display: none; }
+  .results.show { display: block; }
+  .cal-item {
+    background: #0f172a;
+    border-left: 4px solid var(--success);
+    padding: 14px 16px;
+    margin-bottom: 12px;
+    border-radius: 0 8px 8px 0;
+  }
+  .cal-item.warning { border-left-color: var(--warning); }
+  .cal-item h3 {
+    margin: 0 0 6px 0;
+    font-size: 1.05rem;
+  }
+  .cal-item p { margin: 0; color: var(--muted); font-size: 0.9rem; }
+  .disclaimer {
+    background: #1e293b;
+    border: 1px solid var(--warning);
+    border-radius: 8px;
+    padding: 16px;
+    font-size: 0.85rem;
+    color: #fbbf24;
+    margin-top: 20px;
+  }
+  .error {
+    color: #ef4444;
+    margin-top: 10px;
+    font-size: 0.9rem;
+  }
+  .loading { text-align: center; color: var(--muted); padding: 20px; }
+  footer {
+    text-align: center;
+    color: var(--muted);
+    font-size: 0.8rem;
+    margin-top: 30px;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>ADAS Calibration Advisor</h1>
+  <p class="subtitle">Enter a VIN and select damaged or repaired areas to get recommended calibrations</p>
+
+  <div class="card">
+    <label for="vin">Vehicle Identification Number (VIN)</label>
+    <input type="text" id="vin" maxlength="17" placeholder="e.g. 1HGCM82633A004352" autocomplete="off">
+    <button id="decodeBtn">Decode VIN & Load Areas</button>
+    <div id="error" class="error"></div>
+  </div>
+
+  <div id="vehicleCard" class="card" style="display:none;">
+    <h2 style="margin-top:0; font-size:1.2rem;">Vehicle Information</h2>
+    <div id="vehicleInfo" class="vehicle-info"></div>
+  </div>
+
+  <div id="areasCard" class="card" style="display:none;">
+    <label>Select Damaged / Repaired Areas (select all that apply)</label>
+    <div class="areas" id="areasList"></div>
+    <button id="analyzeBtn" style="margin-top:16px;">Analyze Calibration Requirements</button>
+  </div>
+
+  <div id="results" class="results card">
+    <h2 style="margin-top:0; font-size:1.2rem;">Recommended Calibrations</h2>
+    <div id="calList"></div>
+    <div class="disclaimer">
+      <strong>Important Disclaimer:</strong> This tool provides general guidance based on common industry practices and typical OEM requirements for ADAS systems. 
+      Exact calibration requirements vary by vehicle make, model, year, trim level, and specific equipment. 
+      Always consult the current OEM repair procedures and service information for the exact VIN before performing any calibrations. 
+      Pre- and post-repair diagnostic scans are recommended on all modern vehicles involved in collision repairs.
+    </div>
+  </div>
+
+  <footer>
+    ADAS Calibration Advisor • For estimation and planning use only • Always verify with OEM data
+  </footer>
+</div>
+
+<script>
+const AREAS = [
+  { id: 'windshield', label: 'Windshield (replaced or removed)' },
+  { id: 'front_bumper', label: 'Front Bumper Cover / Fascia' },
+  { id: 'front_grille', label: 'Front Grille / Emblem' },
+  { id: 'headlights', label: 'Headlights / Front Lighting' },
+  { id: 'rear_bumper', label: 'Rear Bumper Cover' },
+  { id: 'quarter', label: 'Quarter Panel / Rear Corner' },
+  { id: 'side_mirror', label: 'Side Mirror(s)' },
+  { id: 'liftgate', label: 'Liftgate / Tailgate / Trunk Lid' },
+  { id: 'alignment', label: 'Wheel Alignment / Suspension / Ride Height' },
+  { id: 'structural', label: 'Structural / Frame Repair' },
+  { id: 'airbag', label: 'Airbag Deployment' },
+  { id: 'battery', label: 'Battery Disconnect / Reconnect' }
+];
+
+let vehicleData = null;
+
+document.getElementById('decodeBtn').addEventListener('click', decodeVIN);
+document.getElementById('analyzeBtn').addEventListener('click', analyze);
+
+function decodeVIN() {
+  const vin = document.getElementById('vin').value.trim().toUpperCase();
+  const errorEl = document.getElementById('error');
+  errorEl.textContent = '';
+
+  if (vin.length !== 17) {
+    errorEl.textContent = 'Please enter a valid 17-character VIN.';
+    return;
+  }
+
+  const btn = document.getElementById('decodeBtn');
+  btn.disabled = true;
+  btn.textContent = 'Decoding...';
+
+  fetch(`https://vpic.nhtsa.dot.gov/api/vehicles/DecodeVinValues/${vin}?format=json`)
+    .then(r => r.json())
+    .then(data => {
+      if (!data.Results || data.Results.length === 0 || data.Results[0].ErrorCode !== '0') {
+        throw new Error(data.Results?.[0]?.ErrorText || 'Unable to decode VIN');
+      }
+      vehicleData = data.Results[0];
+      showVehicle();
+      showAreas();
+    })
+    .catch(err => {
+      errorEl.textContent = 'Failed to decode VIN. Check connection or try again. (' + err.message + ')';
+    })
+    .finally(() => {
+      btn.disabled = false;
+      btn.textContent = 'Decode VIN & Load Areas';
+    });
+}
+
+function showVehicle() {
+  const v = vehicleData;
+  const year = v.ModelYear || 'Unknown';
+  const make = v.Make || 'Unknown';
+  const model = v.Model || 'Unknown';
+  const body = v.BodyClass || '';
+  const trim = v.Trim || '';
+  const drive = v.DriveType || '';
+
+  document.getElementById('vehicleInfo').innerHTML = `
+    <div class="info-item"><span>Year</span><strong>${year}</strong></div>
+    <div class="info-item"><span>Make</span><strong>${make}</strong></div>
+    <div class="info-item"><span>Model</span><strong>${model}</strong></div>
+    <div class="info-item"><span>Body</span><strong>${body || '—'}</strong></div>
+    <div class="info-item"><span>Trim</span><strong>${trim || '—'}</strong></div>
+    <div class="info-item"><span>Drive</span><strong>${drive || '—'}</strong></div>
+  `;
+  document.getElementById('vehicleCard').style.display = 'block';
+}
+
+function showAreas() {
+  const list = document.getElementById('areasList');
+  list.innerHTML = AREAS.map(a => `
+    <label class="area-item">
+      <input type="checkbox" value="${a.id}">
+      <span>${a.label}</span>
+    </label>
+  `).join('');
+  document.getElementById('areasCard').style.display = 'block';
+  document.getElementById('results').classList.remove('show');
+}
+
+function analyze() {
+  const selected = Array.from(document.querySelectorAll('#areasList input:checked')).map(cb => cb.value);
+  if (selected.length === 0) {
+    alert('Please select at least one damaged or repaired area.');
+    return;
+  }
+
+  const calList = document.getElementById('calList');
+  const cals = generateRecommendations(selected, vehicleData);
+  
+  if (cals.length === 0) {
+    calList.innerHTML = '<p>No specific calibrations flagged based on the selected areas. Still perform pre- and post-repair scans.</p>';
+  } else {
+    calList.innerHTML = cals.map(c => `
+      <div class="cal-item ${c.priority === 'high' ? '' : 'warning'}">
+        <h3>${c.title}</h3>
+        <p>${c.detail}</p>
+      </div>
+    `).join('');
+  }
+
+  document.getElementById('results').classList.add('show');
+  document.getElementById('results').scrollIntoView({ behavior: 'smooth' });
+}
+
+function generateRecommendations(areas, v) {
+  const recs = [];
+  const year = parseInt(v.ModelYear) || 0;
+  const make = (v.Make || '').toUpperCase();
+  const hasADAS = year >= 2015;
+
+  // Always recommend scans
+  recs.push({
+    title: 'Pre-Repair & Post-Repair Diagnostic Scans',
+    detail: 'Perform a full system scan before repairs begin and again after all work is complete. Required by most OEMs on collision repairs involving modern vehicles. Document all DTCs.',
+    priority: 'high'
+  });
+
+  if (areas.includes('windshield')) {
+    recs.push({
+      title: 'Forward-Facing Camera Calibration',
+      detail: hasADAS 
+        ? 'Required on most vehicles with a windshield-mounted camera (lane keep, forward collision, adaptive cruise). Static (target-based) or dynamic (drive cycle) depending on OEM. Use OEM glass when specified.'
+        : 'Check if vehicle has a forward camera. Older vehicles may not require it.',
+      priority: 'high'
+    });
+  }
+
+  if (areas.includes('front_bumper') || areas.includes('front_grille')) {
+    recs.push({
+      title: 'Front Radar Calibration (ACC / AEB)',
+      detail: 'Front radar is typically mounted behind the grille or bumper. Required after bumper cover or grille removal/replacement on equipped vehicles (Toyota, Honda, Ford, GM, etc.). Verify aim and mounting.',
+      priority: 'high'
+    });
+    recs.push({
+      title: 'Front Parking Sensors / Ultrasonic Calibration',
+      detail: 'If the vehicle has front parking assist sensors in the bumper, they often require calibration or azimuth check after bumper work.',
+      priority: 'medium'
+    });
+  }
+
+  if (areas.includes('rear_bumper') || areas.includes('quarter')) {
+    recs.push({
+      title: 'Blind Spot Monitoring (BSM) / Rear Radar Calibration',
+      detail: 'Rear corner radars for Blind Spot and Rear Cross Traffic Alert are commonly mounted in the rear bumper or quarter areas. Calibration is typically required after removal or panel work.',
+      priority: 'high'
+    });
+    recs.push({
+      title: 'Rear Parking Sensors & Backup Camera',
+      detail: 'Check and calibrate rear ultrasonic sensors and backup camera if the rear bumper, liftgate, or camera was disturbed.',
+      priority: 'medium'
+    });
+  }
+
+  if (areas.includes('side_mirror')) {
+    recs.push({
+      title: 'Side Camera / Surround View Calibration',
+      detail: 'If the vehicle has cameras in the side mirrors (360° view systems), calibration is required after mirror replacement or removal.',
+      priority: 'medium'
+    });
+  }
+
+  if (areas.includes('alignment') || areas.includes('structural')) {
+    recs.push({
+      title: 'Steering Angle Sensor Reset / Calibration',
+      detail: 'Required after alignment, suspension work, or any change in vehicle geometry or ride height.',
+      priority: 'high'
+    });
+    recs.push({
+      title: 'Camera & Radar Re-calibration (Attitude Dependent)',
+      detail: 'Many ADAS systems require re-aiming after changes to ride height, thrust angle, or structural repairs that affect sensor mounting points.',
+      priority: 'high'
+    });
+  }
+
+  if (areas.includes('airbag')) {
+    recs.push({
+      title: 'SRS / Occupant Classification System Initialization',
+      detail: 'Airbag deployment often requires specific module initializations, seat weight sensor calibrations, and full system verification in addition to ADAS checks.',
+      priority: 'high'
+    });
+  }
+
+  if (areas.includes('liftgate')) {
+    recs.push({
+      title: 'Rear Camera Calibration',
+      detail: 'Backup or surround cameras mounted in the liftgate or tailgate typically require calibration after removal or replacement.',
+      priority: 'medium'
+    });
+  }
+
+  // Make-specific notes
+  if (make.includes('SUBARU') && (areas.includes('windshield') || areas.includes('structural'))) {
+    recs.push({
+      title: 'Subaru EyeSight Stereo Camera Calibration',
+      detail: 'Subaru requires EyeSight calibration after windshield replacement and after most collision repairs. Use genuine Subaru glass and follow the specific stereo camera procedure.',
+      priority: 'high'
+    });
+  }
+
+  if (make.includes('HONDA') || make.includes('ACURA')) {
+    if (areas.includes('front_bumper') || areas.includes('structural')) {
+      recs.push({
+        title: 'Honda/Acura Millimeter Wave Radar Calibration',
+        detail: 'Required after front bumper fascia repair near the radar unit, structural repairs, or airbag deployment. Pre- and post-scans are mandatory on all collision vehicles.',
+        priority: 'high'
+      });
+    }
+  }
+
+  // Deduplicate by title roughly
+  const seen = new Set();
+  return recs.filter(r => {
+    if (seen.has(r.title)) return false;
+    seen.add(r.title);
+    return true;
+  });
+}
+</script>
+</body>
+</html>
